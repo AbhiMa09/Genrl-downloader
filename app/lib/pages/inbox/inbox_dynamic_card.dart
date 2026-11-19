@@ -50,6 +50,11 @@ class InboxDynamicCard extends StatelessWidget {
       categoryTag = 'RATED SHOW DECISION';
       tagIcon = Icons.star_rounded;
       tagColor = ObsidianColors.primary;
+    } else if (item.type == QuestionType.allFailed) {
+      accentColor = ObsidianColors.error;
+      categoryTag = 'NO CANDIDATES FOUND';
+      tagIcon = Icons.error_outline_rounded;
+      tagColor = ObsidianColors.error;
     }
 
     return DecisionCardFrame(

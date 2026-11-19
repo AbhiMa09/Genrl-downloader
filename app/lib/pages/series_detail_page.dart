@@ -5,6 +5,7 @@ import '../state/dramas_cubit.dart';
 import '../theme/colors.dart';
 import '../theme/typography.dart';
 import '../widgets/cyber_badge.dart';
+import '../widgets/torrent_selection_dialog.dart';
 
 class SeriesDetailPage extends StatelessWidget {
   final MediaListItem item;
@@ -164,23 +165,16 @@ class SeriesDetailPage extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                 ),
-                                onPressed: () async {
-                                  final ok = await cubit.downloadSeasonPack(
-                                    item.id,
-                                    season: 1,
+                                onPressed: () {
+                                  showDialog<void>(
+                                    context: context,
+                                    builder: (_) => TorrentSelectionDialog(
+                                      title: '${item.title} Season 1 Pack',
+                                      defaultQuery: '${item.title} Season 1',
+                                      mediaId: item.id,
+                                      mediaKind: 'series',
+                                    ),
                                   );
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          ok
-                                              ? 'Queued Season 1 pack for download'
-                                              : 'Could not queue season pack',
-                                        ),
-                                        duration: const Duration(seconds: 3),
-                                      ),
-                                    );
-                                  }
                                 },
                               ),
                               OutlinedButton.icon(
@@ -286,24 +280,17 @@ class SeriesDetailPage extends StatelessWidget {
                 ...episodes.map(
                   (ep) => _EpisodeTile(
                     ep: ep,
-                    onDownload: () async {
-                      final ok = await cubit.downloadEpisode(
-                        item.id,
-                        ep.season,
-                        ep.episode,
+                    onDownload: () {
+                      showDialog<void>(
+                        context: context,
+                        builder: (_) => TorrentSelectionDialog(
+                          title: '${item.title} - Episode ${ep.episode}',
+                          defaultQuery:
+                              '${item.title} E${ep.episode.toString().padLeft(2, '0')}',
+                          mediaId: item.id,
+                          mediaKind: 'series',
+                        ),
                       );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              ok
-                                  ? 'Queued Episode ${ep.episode} for download'
-                                  : 'Could not queue episode',
-                            ),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      }
                     },
                   ),
                 ),

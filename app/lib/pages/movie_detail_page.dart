@@ -5,6 +5,7 @@ import '../state/movies_cubit.dart';
 import '../theme/colors.dart';
 import '../theme/typography.dart';
 import '../widgets/cyber_badge.dart';
+import '../widgets/torrent_selection_dialog.dart';
 
 class MovieDetailPage extends StatelessWidget {
   final MediaListItem item;
@@ -166,29 +167,18 @@ class MovieDetailPage extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                 ),
-                                onPressed: state.isDownloading
-                                    ? null
-                                    : () async {
-                                        final ok = await cubit.downloadMovie(
-                                          item.id,
-                                        );
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                ok
-                                                    ? 'Download job queued for "${item.title}"'
-                                                    : 'Failed to queue download for "${item.title}"',
-                                              ),
-                                              backgroundColor: ok
-                                                  ? ObsidianColors.tertiary
-                                                  : ObsidianColors.error,
-                                            ),
-                                          );
-                                        }
-                                      },
+                                onPressed: () {
+                                  showDialog<void>(
+                                    context: context,
+                                    builder: (_) => TorrentSelectionDialog(
+                                      title:
+                                          '${item.title}${item.year != null ? ' (${item.year})' : ''}',
+                                      defaultQuery: '${item.title} 1080p',
+                                      mediaId: item.id,
+                                      mediaKind: 'movie',
+                                    ),
+                                  );
+                                },
                               ),
                               OutlinedButton.icon(
                                 icon: const Icon(

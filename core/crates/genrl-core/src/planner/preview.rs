@@ -183,14 +183,17 @@ pub(crate) fn build_preview(
                             continue;
                         }
 
-                        // Rated and partially watched: do not queue. Open inbox question if needed.
-                        let now = crate::clock::SystemClock.now();
-                        let existing =
-                            crate::questions::QuestionStore::for_show(db, wanted.mal_id, now)?;
-                        if !existing
-                            .iter()
-                            .any(|q| q.kind() == crate::models::QuestionKind::RatedShow)
-                        {
+                        // Check if a rated_show question was ever asked or already answered/decided
+                        let already_decided: bool = db.with(|c| {
+                            Ok(c.query_row(
+                                "SELECT EXISTS(SELECT 1 FROM questions WHERE mal_id = ?1 AND kind = 'rated_show')",
+                                [wanted.mal_id],
+                                |r| r.get(0),
+                            )?)
+                        })?;
+
+                        if !already_decided {
+                            let now = crate::clock::SystemClock.now();
                             let payload = crate::questions::Payload::RatedShow {
                                 mal_id: wanted.mal_id,
                                 title: wanted.title.clone(),
@@ -214,14 +217,34 @@ pub(crate) fn build_preview(
                                 now,
                                 None,
                             )?;
+
+                            skipped.push(SkipNote {
+                                mal_id: wanted.mal_id,
+                                title: wanted.title.clone(),
+                                reason: "rated and partially watched; awaiting user choice"
+                                    .to_string(),
+                            });
+                            continue;
                         }
 
-                        skipped.push(SkipNote {
-                            mal_id: wanted.mal_id,
-                            title: wanted.title.clone(),
-                            reason: "rated and partially watched; awaiting user choice".to_string(),
-                        });
-                        continue;
+                        // If already decided and there is still an open (unanswered) question, skip until answered.
+                        let now = crate::clock::SystemClock.now();
+                        let existing =
+                            crate::questions::QuestionStore::for_show(db, wanted.mal_id, now)?;
+                        if existing
+                            .iter()
+                            .any(|q| q.kind() == crate::models::QuestionKind::RatedShow)
+                        {
+                            skipped.push(SkipNote {
+                                mal_id: wanted.mal_id,
+                                title: wanted.title.clone(),
+                                reason: "rated and partially watched; awaiting user choice"
+                                    .to_string(),
+                            });
+                            continue;
+                        }
+                        // Otherwise, the user has already answered (e.g. Resume or Download Again).
+                        // Fall through to plan un-downloaded episodes!
                     }
                 }
 

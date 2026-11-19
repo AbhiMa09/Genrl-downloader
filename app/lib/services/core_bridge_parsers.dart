@@ -170,6 +170,16 @@ List<InboxItem> parseInboxItems(List<dynamic> list) {
           isDestructive: true,
         ),
       ];
+    } else if (kind == 'all_failed') {
+      qt = QuestionType.allFailed;
+      choices = const [
+        InboxChoice(key: 'search_again', label: 'Retry Search Now'),
+        InboxChoice(
+          key: 'skip_episode',
+          label: 'Skip Episode / Dismiss',
+          isDestructive: true,
+        ),
+      ];
     } else {
       qt = QuestionType.matchReview;
       choices = const [
@@ -196,6 +206,7 @@ List<InboxItem> parseInboxItems(List<dynamic> list) {
       ];
     }
     final createdAtTs = (m['created_at'] as num?)?.toInt() ?? 0;
+    final int triedCount = (payload['candidates_tried'] as num?)?.toInt() ?? 3;
     return InboxItem(
       id: (m['id'] as num).toInt(),
       jobId: (m['job_id'] as num?)?.toInt(),
@@ -205,8 +216,12 @@ List<InboxItem> parseInboxItems(List<dynamic> list) {
           ? 'Map Community Season ${payload['season_no'] ?? ''}'
           : qt == QuestionType.ratedShow
           ? 'Rated Show Decision: ${payload['title'] ?? m['show_title'] ?? ''}'
+          : qt == QuestionType.allFailed
+          ? 'No Candidates Succeeded'
           : 'Attention Required: $kind',
-      details: payload['reason']?.toString() ?? m['payload']?.toString() ?? '',
+      details: qt == QuestionType.allFailed
+          ? 'All $triedCount candidates failed to meet quality/seeder thresholds or verify successfully.'
+          : payload['reason']?.toString() ?? m['payload']?.toString() ?? '',
       type: qt,
       choices: choices,
       createdAt: DateTime.fromMillisecondsSinceEpoch(createdAtTs * 1000),

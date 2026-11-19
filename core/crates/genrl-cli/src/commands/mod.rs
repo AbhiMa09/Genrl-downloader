@@ -1,4 +1,5 @@
 pub mod common;
+pub mod inbox;
 pub mod indexers;
 pub mod jobs;
 pub mod locations;
@@ -13,6 +14,7 @@ pub mod shows;
 pub mod system;
 pub mod torrents;
 
+pub use inbox::*;
 pub use indexers::*;
 pub use jobs::*;
 pub use locations::*;

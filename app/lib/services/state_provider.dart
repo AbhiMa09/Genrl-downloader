@@ -185,6 +185,12 @@ class StateProvider extends StateContext
     notifyListeners();
   }
 
+  Future<List<Map<String, dynamic>>> searchTorrents(String query) =>
+      bridge.search(query);
+
+  Future<bool> grabTorrent(String target, {String? category}) =>
+      bridge.grab(target, category: category);
+
   // Core queries and store refresh
   Future<void> refreshAll() async {
     await Future.wait([

@@ -40,74 +40,134 @@ pub async fn search_cmd(
         search = search.without_category();
     }
 
-    let items = nyaa::search(&gate, &settings, &search).await?;
-    if items.is_empty() {
-        println!("no candidates matched {query:?}");
-        return Ok(());
+    let mut rows: Vec<serde_json::Value> = Vec::new();
+    let mut seen_hashes: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    // 1. Search Nyaa
+    if let Ok(items) = nyaa::search(&gate, &settings, &search).await {
+        for item in items {
+            let release = filename::parse_release(&item.title);
+            seen_hashes.insert(item.info_hash.to_lowercase());
+            rows.push(serde_json::json!({
+                "title": item.title,
+                "link": item.link,
+                "magnet": item.magnet(),
+                "info_hash": item.info_hash,
+                "seeders": item.seeders,
+                "leechers": item.leechers,
+                "size_bytes": item.size_bytes,
+                "size_text": item.size_text,
+                "trusted": item.trusted,
+                "remake": item.remake,
+                "published_at": item.published_at,
+                "category": item.category,
+                "parsed": {
+                    "title": release.title,
+                    "group": release.group,
+                    "season": release.season,
+                    "episode": release.episode,
+                    "is_batch": release.is_batch,
+                    "resolution": release.resolution,
+                    "codec": release.codec,
+                    "source": release.source,
+                    "dual_audio": release.dual_audio,
+                    "crc": release.crc,
+                },
+            }));
+        }
     }
 
-    if json {
-        let rows: Vec<serde_json::Value> = items
-            .iter()
-            .map(|item| {
-                let release = filename::parse_release(&item.title);
-                serde_json::json!({
-                    "title": item.title,
-                    "link": item.link,
-                    "magnet": item.magnet(),
-                    "info_hash": item.info_hash,
-                    "seeders": item.seeders,
-                    "leechers": item.leechers,
-                    "size_bytes": item.size_bytes,
-                    "size_text": item.size_text,
-                    "trusted": item.trusted,
-                    "remake": item.remake,
-                    "published_at": item.published_at,
-                    "category": item.category,
+    // 2. Search configured Torznab indexers (movies & series)
+    for kind in [
+        genrl_core::indexer::MediaKind::Movie,
+        genrl_core::indexer::MediaKind::Series,
+    ] {
+        if let Ok(cands) = genrl_core::matching::search_candidates_for_kind(
+            &gate,
+            &settings,
+            &[query.to_string()],
+            limit,
+            limit,
+            kind,
+        )
+        .await
+        {
+            for cand in cands {
+                if !seen_hashes.insert(cand.info_hash.to_lowercase()) {
+                    continue;
+                }
+                let size_bytes = cand.size_bytes;
+                let size_text = if size_bytes >= 1_000_000_000 {
+                    format!("{:.2} GiB", size_bytes as f64 / 1_073_741_824.0)
+                } else {
+                    format!("{:.1} MiB", size_bytes as f64 / 1_048_576.0)
+                };
+                let release = filename::parse_release(&cand.release.title);
+                rows.push(serde_json::json!({
+                    "title": cand.release.title,
+                    "link": cand.magnet,
+                    "magnet": cand.magnet,
+                    "info_hash": cand.info_hash,
+                    "seeders": cand.seeders,
+                    "leechers": cand.leechers,
+                    "size_bytes": size_bytes,
+                    "size_text": size_text,
+                    "trusted": cand.trusted,
+                    "remake": cand.remake,
+                    "published_at": cand.published_at,
+                    "category": if kind == genrl_core::indexer::MediaKind::Movie { "Movie" } else { "Series" },
                     "parsed": {
                         "title": release.title,
-                        "group": release.group,
-                        "season": release.season,
-                        "episode": release.episode,
-                        "is_batch": release.is_batch,
-                        "resolution": release.resolution,
+                        "group": cand.release.group.or(release.group),
+                        "season": cand.release.season.or(release.season),
+                        "episode": cand.release.episode.or(release.episode),
+                        "is_batch": cand.release.is_batch,
+                        "resolution": cand.release.resolution.or(release.resolution),
                         "codec": release.codec,
                         "source": release.source,
                         "dual_audio": release.dual_audio,
                         "crc": release.crc,
                     },
-                })
-            })
-            .collect();
+                }));
+            }
+        }
+    }
+
+    // Sort by seeders descending
+    rows.sort_by(|a, b| {
+        let sa = a["seeders"].as_u64().unwrap_or(0);
+        let sb = b["seeders"].as_u64().unwrap_or(0);
+        sb.cmp(&sa)
+    });
+
+    if rows.is_empty() {
+        println!("no candidates matched {query:?}");
+        return Ok(());
+    }
+
+    if json {
         println!("{}", serde_json::to_string_pretty(&rows)?);
         return Ok(());
     }
 
     println!(
-        "{:>3}  {:>4}  {:>7}  {:<12}  {:>4}  {:<5}  {:<50}  LINK",
-        "#", "SEE", "SIZE", "GROUP", "EP", "RES", "TITLE"
+        "{:>3}  {:>4}  {:>8}  {:<12}  {:<6}  {:<50}",
+        "#", "SEE", "SIZE", "GROUP", "RES", "TITLE"
     );
-    for (index, item) in items.iter().enumerate() {
-        let release = filename::parse_release(&item.title);
-        let group = release.group.clone().unwrap_or_else(|| "-".into());
-        let episode = if let Some(episode) = release.episode {
-            format!("{episode}")
-        } else if release.is_batch {
-            "batch".into()
-        } else {
-            "-".into()
-        };
-        let resolution = release.resolution.clone().unwrap_or_else(|| "-".into());
+    for (index, row) in rows.iter().enumerate() {
+        let title = row["title"].as_str().unwrap_or("-");
+        let seeders = row["seeders"].as_u64().unwrap_or(0);
+        let size_text = row["size_text"].as_str().unwrap_or("-");
+        let group = row["parsed"]["group"].as_str().unwrap_or("-");
+        let res = row["parsed"]["resolution"].as_str().unwrap_or("-");
         println!(
-            "{:>3}  {:>4}  {:>7}  {:<12}  {:>4}  {:<5}  {:<50}  {}",
+            "{:>3}  {:>4}  {:>8}  {:<12}  {:<6}  {:<50}",
             index + 1,
-            item.seeders,
-            item.size_text,
-            truncate_text(&group, 12),
-            episode,
-            resolution,
-            truncate_text(&item.title, 50),
-            item.link,
+            seeders,
+            size_text,
+            truncate_text(group, 12),
+            res,
+            truncate_text(title, 50)
         );
     }
     println!();
