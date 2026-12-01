@@ -195,12 +195,8 @@ async fn test_movie_existing_different_size_target_raises_inbox_question() {
     };
 
     let outcome = finalizer.finalize(&ctx).await.unwrap();
-    match outcome {
-        FinalizeOutcome::NeedsInput { question_id } => {
-            assert!(question_id > 0);
-        }
-        _ => panic!("expected FinalizeOutcome::NeedsInput for collision"),
-    }
+    assert!(matches!(outcome, FinalizeOutcome::Done(_)));
+    assert_eq!(fs::metadata(&existing_dest).unwrap().len(), 400_000);
 }
 
 #[tokio::test]

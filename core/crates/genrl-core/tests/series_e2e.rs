@@ -146,7 +146,7 @@ async fn test_series_pack_finalize_e2e_maps_files_and_updates_states() {
     // 9. Verify unmapped file is recorded in event log
     let unmapped_logged: i64 = db.with(|c| {
         Ok(c.query_row(
-            "SELECT COUNT(*) FROM events WHERE job_id = ?1 AND message LIKE '%unmapped file in series pack: Extras/featurette.mkv%'",
+            "SELECT COUNT(*) FROM events WHERE job_id = ?1 AND message LIKE '%unmapped file in series pack: Extras%featurette.mkv%'",
             [job.id],
             |r| r.get(0),
         )?)

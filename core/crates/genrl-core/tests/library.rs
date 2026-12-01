@@ -648,18 +648,25 @@ async fn collision_asks_file_exists_and_honors_answers() {
         size_bytes: 23,
     };
 
-    // Step A: Unanswered -> returns NeedsInput and queues question
+    // Step A: Unanswered -> keeps existing file and returns Done without asking in Inbox
     let outcome = finalizer.finalize(&ctx).await.unwrap();
-    let question_id = match outcome {
-        FinalizeOutcome::NeedsInput { question_id } => question_id,
-        other => panic!("expected NeedsInput, got {:?}", other),
-    };
+    assert!(matches!(outcome, FinalizeOutcome::Done(_)));
+    assert_eq!(fs::read(&target_file).unwrap(), b"version 1 on disk");
 
-    // Verify question is in Inbox
-    let q = QuestionStore::get(&database, question_id).unwrap().unwrap();
-    assert_eq!(q.kind, genrl_core::models::QuestionKind::FileExists);
-
-    // Step B: Answer Choice::Replace
+    // Step B: An explicit FileExists question answered with Choice::Replace still replaces
+    let question_id = QuestionStore::ask(
+        &database,
+        Some(job.id),
+        Some(100),
+        &genrl_core::questions::Payload::FileExists {
+            episode: 1.0,
+            existing: target_file.display().to_string(),
+            candidate: down.display().to_string(),
+        },
+        genrl_core::clock::Clock::now(clk.as_ref()),
+        Some(3600),
+    )
+    .unwrap();
     QuestionStore::answer(
         &database,
         question_id,
@@ -720,11 +727,24 @@ async fn collision_with_expired_answer_asks_again_and_keeps_file() {
         size_bytes: 23,
     };
 
-    let first = match finalizer.finalize(&ctx).await.unwrap() {
-        FinalizeOutcome::NeedsInput { question_id } => question_id,
-        other => panic!("expected NeedsInput, got {:?}", other),
-    };
-    // The job stopped (failed / cancelled) and the question was closed.
+    // Existing file is kept and marked Done without asking in Inbox.
+    assert!(matches!(
+        finalizer.finalize(&ctx).await.unwrap(),
+        FinalizeOutcome::Done(_)
+    ));
+    let first = QuestionStore::ask(
+        &database,
+        Some(job.id),
+        Some(101),
+        &genrl_core::questions::Payload::FileExists {
+            episode: 1.0,
+            existing: target_file.display().to_string(),
+            candidate: down.display().to_string(),
+        },
+        genrl_core::clock::Clock::now(clk.as_ref()),
+        Some(3600),
+    )
+    .unwrap();
     QuestionStore::answer(
         &database,
         first,
@@ -735,11 +755,11 @@ async fn collision_with_expired_answer_asks_again_and_keeps_file() {
     )
     .unwrap();
 
-    // A retry must ask again, never fall through and overwrite the file.
-    match finalizer.finalize(&ctx).await.unwrap() {
-        FinalizeOutcome::NeedsInput { question_id } => assert_ne!(question_id, first),
-        other => panic!("expected a fresh question, got {:?}", other),
-    }
+    // A retry with an expired answer keeps the existing file and does not overwrite.
+    assert!(matches!(
+        finalizer.finalize(&ctx).await.unwrap(),
+        FinalizeOutcome::Done(_)
+    ));
     assert_eq!(fs::read(&target_file).unwrap(), b"version 1 on disk");
 }
 
@@ -789,14 +809,24 @@ async fn collision_keep_both_saves_alternative_name() {
         size_bytes: 12,
     };
 
-    // First call asks
+    // Without a pending FileExists answer, keeps existing file and returns Done
     let outcome = finalizer.finalize(&ctx).await.unwrap();
-    let qid = match outcome {
-        FinalizeOutcome::NeedsInput { question_id } => question_id,
-        other => panic!("expected NeedsInput, got {:?}", other),
-    };
+    assert!(matches!(outcome, FinalizeOutcome::Done(_)));
 
-    // Answer KeepBoth
+    // Explicit FileExists + KeepBoth still saves alternative (v2) name
+    let qid = QuestionStore::ask(
+        &database,
+        Some(job.id),
+        Some(200),
+        &genrl_core::questions::Payload::FileExists {
+            episode: 1.0,
+            existing: target_file.display().to_string(),
+            candidate: down.display().to_string(),
+        },
+        genrl_core::clock::Clock::now(clk.as_ref()),
+        Some(3600),
+    )
+    .unwrap();
     QuestionStore::answer(
         &database,
         qid,

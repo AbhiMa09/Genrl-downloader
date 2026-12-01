@@ -579,7 +579,8 @@ fn test_contract_generation_deterministic() {
         .canonicalize()
         .unwrap();
 
-    let output1 = Command::new("python3")
+    let py = if cfg!(windows) { "python" } else { "python3" };
+    let output1 = Command::new(py)
         .args(["tools/generate_contract.py", "--check"])
         .current_dir(&repo_root)
         .output()
@@ -590,7 +591,7 @@ fn test_contract_generation_deterministic() {
         String::from_utf8_lossy(&output1.stderr)
     );
 
-    let output2 = Command::new("python3")
+    let output2 = Command::new(py)
         .args(["tools/generate_contract.py", "--check"])
         .current_dir(&repo_root)
         .output()
