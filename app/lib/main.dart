@@ -20,6 +20,7 @@ import 'pages/wizard/guided_first_run_page.dart';
 import 'pages/wizard_page.dart';
 import 'services/core_bridge.dart';
 import 'services/state_provider.dart';
+import 'services/update_checker.dart';
 import 'state/dramas_cubit.dart';
 import 'state/indexer_cubit.dart';
 import 'state/movies_cubit.dart';
@@ -333,6 +334,52 @@ class MainShell extends StatelessWidget {
               children: [
                 // Top Header Bar
                 AppHeader(pageTitle: currentTitle),
+
+                if (state.availableUpdate != null)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ObsidianColors.primary.withOpacity(0.14),
+                      border: const Border(
+                        bottom: BorderSide(color: ObsidianColors.border),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.system_update_alt_rounded,
+                          size: 16,
+                          color: ObsidianColors.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'New update available: ${state.availableUpdate!.latestVersion} — ${state.availableUpdate!.releaseName}',
+                            style: ObsidianTypography.bodySm(
+                              color: ObsidianColors.onSurface,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () =>
+                              openReleaseUrl(state.availableUpdate!.releaseUrl),
+                          child: const Text('Download'),
+                        ),
+                        IconButton(
+                          tooltip: 'Dismiss',
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                          onPressed: state.dismissUpdate,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                  ),
 
                 if (state.bridge.customDataDir != null)
                   Container(

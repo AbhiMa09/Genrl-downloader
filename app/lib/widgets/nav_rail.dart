@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../constants/app_version.dart';
 import '../services/state_provider.dart';
+import '../services/update_checker.dart';
 import '../theme/colors.dart';
 import '../theme/typography.dart';
 import 'cyber_logo.dart';
@@ -48,13 +49,49 @@ class NavRail extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      Text(
-                        kAppVersion,
-                        style: ObsidianTypography.monoCode(
-                          color: ObsidianColors.outline,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              kAppVersion,
+                              style: ObsidianTypography.monoCode(
+                                color: ObsidianColors.outline,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (state.rawAvailableUpdate != null) ...[
+                            const SizedBox(width: 6),
+                            InkWell(
+                              onTap: () => openReleaseUrl(
+                                state.rawAvailableUpdate!.releaseUrl,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: ObsidianColors.primary.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: ObsidianColors.primary.withOpacity(
+                                      0.6,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  state.rawAvailableUpdate!.latestVersion,
+                                  style: ObsidianTypography.labelBadge(
+                                    color: ObsidianColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),

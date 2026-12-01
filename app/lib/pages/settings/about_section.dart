@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../constants/app_version.dart';
+import '../../services/state_provider.dart';
+import '../../services/update_checker.dart';
 import '../../theme/colors.dart';
 import '../../theme/typography.dart';
 
@@ -9,6 +14,9 @@ class SettingsAboutSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<StateProvider>();
+    final update = state.rawAvailableUpdate;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -62,7 +70,44 @@ class SettingsAboutSection extends StatelessWidget {
               _buildDetailItem('Git Short Hash', kGitShortHash),
               _buildDetailItem('Build Date', kBuildDate),
               _buildDetailItem('Full Build', kAppBuildInfo),
-              _buildDetailItem('Platform', 'Linux x86_64'),
+              _buildDetailItem(
+                'Platform',
+                '${Platform.operatingSystem} (${Platform.version.split(' ').first})',
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: state.isCheckingUpdate ? null : state.checkForUpdates,
+                icon: state.isCheckingUpdate
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 16),
+                label: Text(
+                  state.isCheckingUpdate
+                      ? 'Checking...'
+                      : 'Check for Updates',
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (update != null)
+                FilledButton.icon(
+                  onPressed: () => openReleaseUrl(update.releaseUrl),
+                  icon: const Icon(Icons.download_rounded, size: 16),
+                  label: Text('Download ${update.latestVersion}'),
+                )
+              else
+                Text(
+                  'Up to date ($kAppVersion)',
+                  style: ObsidianTypography.bodySm(
+                    color: ObsidianColors.onSurfaceVariant,
+                  ),
+                ),
             ],
           ),
         ],

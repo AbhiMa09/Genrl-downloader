@@ -10,6 +10,7 @@ import '../state/dramas_cubit.dart';
 import '../state/indexer_cubit.dart';
 import '../state/movies_cubit.dart';
 import 'core_bridge.dart';
+import 'update_checker.dart';
 import 'state/activity_state.dart';
 import 'state/ingestion_state.dart';
 import 'state/library_state.dart';
@@ -60,10 +61,16 @@ class StateProvider extends StateContext
   String? _queueFingerprint;
   int? _lastShowsChangedAt;
   StreamSubscription<bool>? _workerStatusSub;
+  AppUpdateInfo? _availableUpdate;
+  bool _updateDismissed = false;
+  bool _isCheckingUpdate = false;
 
   StateProvider({CoreBridge? bridge, bool startPolling = true})
     : bridge = bridge ?? CoreBridge() {
     refreshAll();
+    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      unawaited(checkForUpdates());
+    }
     if (startPolling) {
       _startPolling();
       // Queued jobs only move while the worker runs. It stays idle on automatic
@@ -130,6 +137,29 @@ class StateProvider extends StateContext
   String? get inboxError => _inboxError;
 
   bool get isWorkerRunning => bridge.isWorkerRunning;
+  AppUpdateInfo? get availableUpdate =>
+      _updateDismissed ? null : _availableUpdate;
+  AppUpdateInfo? get rawAvailableUpdate => _availableUpdate;
+  bool get isCheckingUpdate => _isCheckingUpdate;
+
+  Future<void> checkForUpdates() async {
+    if (_isCheckingUpdate) return;
+    _isCheckingUpdate = true;
+    notifyListeners();
+    try {
+      final info = await checkForAppUpdate();
+      _availableUpdate = info;
+      if (info != null) _updateDismissed = false;
+    } finally {
+      _isCheckingUpdate = false;
+      notifyListeners();
+    }
+  }
+
+  void dismissUpdate() {
+    _updateDismissed = true;
+    notifyListeners();
+  }
 
   Future<bool> startWorker() async {
     final ok = await bridge.startWorker();
