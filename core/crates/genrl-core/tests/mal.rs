@@ -1123,3 +1123,119 @@ async fn concurrent_mal_syncs_prevented_by_lock() {
         "lock must be available after previous sync process ends"
     );
 }
+
+#[tokio::test]
+async fn mal_update_entry_syncs_patch_to_mal_and_persists_locally() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/oauth2/token"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "token_type": "Bearer",
+            "expires_in": 3600,
+            "access_token": "acc_123",
+            "refresh_token": "rt_new"
+        })))
+        .mount(&server)
+        .await;
+    Mock::given(method("PATCH"))
+        .and(path("/anime/101/my_list_status"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "status": "watching",
+            "score": 9,
+            "num_episodes_watched": 7
+        })))
+        .mount(&server)
+        .await;
+
+    let db = db();
+    db.with(|c| {
+        c.execute(
+            "INSERT INTO shows (mal_id, title) VALUES (101, 'Test Show')",
+            [],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+
+    let gate = gate(db.clone());
+    let store = MemoryStore::with("rt_init");
+    let clock = clock();
+    let settings = settings_for(&server);
+
+    let res = mal::mal_update_entry(
+        &db,
+        &gate,
+        &settings,
+        &store,
+        &clock,
+        101,
+        mal::MalListUpdate {
+            status: Some(genrl_core::models::ListStatus::Watching),
+            watched_episodes: Some(7),
+            score: Some(9),
+        },
+    )
+    .await
+    .unwrap();
+
+    assert!(res.synced_to_mal);
+    assert!(res.mal_error.is_none());
+    assert_eq!(res.status, "watching");
+    assert_eq!(res.watched_episodes, 7);
+    assert_eq!(res.score, 9);
+
+    let (st, watched, score): (String, i64, Option<i64>) = db
+        .with(|c| {
+            c.query_row(
+                "SELECT list_status, watched_count, score FROM mal_entries WHERE mal_id = 101",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .map_err(Into::into)
+        })
+        .unwrap();
+    assert_eq!(st, "watching");
+    assert_eq!(watched, 7);
+    assert_eq!(score, Some(9));
+}
+
+#[tokio::test]
+async fn mal_update_entry_persists_locally_when_disconnected() {
+    let server = MockServer::start().await;
+    let db = db();
+    db.with(|c| {
+        c.execute(
+            "INSERT INTO shows (mal_id, title) VALUES (202, 'Offline Show')",
+            [],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+
+    let gate = gate(db.clone());
+    let store = MemoryStore::new();
+    let clock = clock();
+    let settings = settings_for(&server);
+
+    let res = mal::mal_update_entry(
+        &db,
+        &gate,
+        &settings,
+        &store,
+        &clock,
+        202,
+        mal::MalListUpdate {
+            status: Some(genrl_core::models::ListStatus::OnHold),
+            watched_episodes: Some(3),
+            score: Some(8),
+        },
+    )
+    .await
+    .unwrap();
+
+    assert!(!res.synced_to_mal);
+    assert!(res.mal_error.is_some());
+    assert_eq!(res.status, "on_hold");
+    assert_eq!(res.watched_episodes, 3);
+    assert_eq!(res.score, 8);
+}

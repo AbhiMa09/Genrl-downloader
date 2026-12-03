@@ -144,6 +144,13 @@
       "ui_method": "syncMal"
     },
     {
+      "name": "mal update",
+      "description": "Update show status, watched episodes, and rating locally and on MAL",
+      "internal": false,
+      "cli": "genrl mal update",
+      "ui_method": "updateMalEntry"
+    },
+    {
       "name": "rules",
       "description": "Rule management and per-show overrides",
       "internal": false,

@@ -64,6 +64,23 @@ pub enum MalCommand {
     },
     /// Fetch the list, diff it against the database, store added/changed/removed shows.
     Sync,
+    /// Update a show's status, watched episodes, and/or score locally and on MAL.
+    Update {
+        /// MyAnimeList ID of the show.
+        mal_id: i64,
+        /// New list status (watching, completed, on_hold, dropped, plan_to_watch).
+        #[arg(long)]
+        status: Option<String>,
+        /// New watched episodes count.
+        #[arg(long)]
+        watched: Option<i64>,
+        /// New rating score (0-10).
+        #[arg(long)]
+        score: Option<i64>,
+        /// Output result as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Live progress of a running sync or metadata pass, as JSON.
     Progress,
 }
@@ -243,6 +260,46 @@ pub async fn mal_sync_cmd(data_dir: &Path) -> Result<()> {
 pub fn mal_progress_cmd(data_dir: &Path) -> Result<()> {
     let db = open_db(data_dir)?;
     println!("{}", genrl_core::progress::read_all(&db));
+    Ok(())
+}
+
+pub async fn mal_update_cmd(
+    data_dir: &Path,
+    mal_id: i64,
+    status: Option<String>,
+    watched: Option<i64>,
+    score: Option<i64>,
+    json: bool,
+) -> Result<()> {
+    let db = open_db(data_dir)?;
+    let settings = Settings::load(&db)?;
+    let gate = Gate::new(db.clone())?;
+    let store = KeyringStore;
+    let clock = SystemClock;
+    let update = mal::MalListUpdate {
+        status: status.as_deref().map(genrl_core::models::ListStatus::parse),
+        watched_episodes: watched,
+        score,
+    };
+    let result =
+        mal::mal_update_entry(&db, &gate, &settings, &store, &clock, mal_id, update).await?;
+    if json {
+        println!("{}", serde_json::to_string(&result)?);
+    } else if result.synced_to_mal {
+        println!(
+            "Updated #{} (status={}, watched={}, score={}) and synced to MAL",
+            result.mal_id, result.status, result.watched_episodes, result.score
+        );
+    } else {
+        println!(
+            "Updated #{} locally (status={}, watched={}, score={}); MAL sync skipped: {}",
+            result.mal_id,
+            result.status,
+            result.watched_episodes,
+            result.score,
+            result.mal_error.as_deref().unwrap_or("unknown")
+        );
+    }
     Ok(())
 }
 

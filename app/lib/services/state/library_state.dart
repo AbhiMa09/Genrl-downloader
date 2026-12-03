@@ -1,5 +1,6 @@
 import '../../models/activity_item.dart';
 import '../../models/library_item.dart';
+import '../core_bridge_parsers.dart';
 import 'state_context.dart';
 
 mixin LibraryStateMixin on StateContext {
@@ -60,7 +61,7 @@ mixin LibraryStateMixin on StateContext {
     }
   }
 
-  Future<void> updateShowDetails({
+  Future<bool> updateShowDetails({
     required int malId,
     double? rating,
     String? status,
@@ -69,31 +70,108 @@ mixin LibraryStateMixin on StateContext {
     bool? auto,
   }) async {
     final idx = _shows.indexWhere((s) => s.malId == malId);
-    if (idx != -1) {
-      final old = _shows[idx];
+    final old = idx != -1
+        ? _shows[idx]
+        : (selectedShow?.malId == malId ? selectedShow : null);
+    if (old != null) {
       final updated = old.copyWith(
-        score: rating ?? old.score,
+        score: rating != null ? rating.roundToDouble() : old.score,
         status: status ?? old.status,
         watchedEpisodes: watchedEpisodes ?? old.watchedEpisodes,
         downloadedEpisodes: downloadedEpisodes ?? old.downloadedEpisodes,
         auto: auto ?? old.auto,
       );
-      _shows[idx] = updated;
+      if (idx != -1) _shows[idx] = updated;
       if (selectedShow?.malId == malId) {
         selectedShow = updated;
       }
+      notifyListeners();
     }
+
+    final hasMalFields =
+        rating != null || status != null || watchedEpisodes != null;
+    if (hasMalFields) {
+      final result = await bridge.updateMalEntry(
+        malId,
+        status: status,
+        watchedEpisodes: watchedEpisodes,
+        score: rating?.round(),
+      );
+      if (result == null) {
+        if (idx != -1 && old != null) {
+          _shows[idx] = old;
+          if (selectedShow?.malId == malId) {
+            selectedShow = old;
+          }
+        }
+        addActivityEvent(
+          ActivityItem(
+            id: DateTime.now().millisecondsSinceEpoch,
+            level: ActivityLevel.error,
+            message:
+                'Failed to update show #$malId: ${bridge.lastError ?? 'unknown error'}',
+            timestamp: DateTime.now(),
+            malId: malId,
+          ),
+        );
+        notifyListeners();
+        return false;
+      }
+
+      final synced = result['synced_to_mal'] == true;
+      final malError = result['mal_error']?.toString();
+      final persistedStatus = formatShowStatus(result['status']?.toString());
+      final persistedWatched =
+          (result['watched_episodes'] as num?)?.toInt() ?? watchedEpisodes;
+      final persistedScore = (result['score'] as num?)?.toDouble();
+
+      final current = idx != -1
+          ? _shows[idx]
+          : (selectedShow?.malId == malId ? selectedShow : null);
+      if (current != null) {
+        final syncedShow = current.copyWith(
+          status: persistedStatus,
+          watchedEpisodes: persistedWatched ?? current.watchedEpisodes,
+          score: persistedScore ?? current.score,
+        );
+        if (idx != -1) _shows[idx] = syncedShow;
+        if (selectedShow?.malId == malId) {
+          selectedShow = syncedShow;
+        }
+      }
+
+      final summary = [
+        if (rating != null) 'Rating: ★${rating.round()}',
+        if (status != null) 'Status: $persistedStatus',
+        if (watchedEpisodes != null)
+          'Watched: ${persistedWatched ?? watchedEpisodes} eps',
+      ].join(', ');
+      addActivityEvent(
+        ActivityItem(
+          id: DateTime.now().millisecondsSinceEpoch,
+          level: synced ? ActivityLevel.info : ActivityLevel.warn,
+          message: synced
+              ? 'Synced show #$malId to MAL ($summary)'
+              : 'Saved show #$malId locally ($summary); MAL sync skipped: ${malError ?? 'not connected'}',
+          timestamp: DateTime.now(),
+          malId: malId,
+        ),
+      );
+      notifyListeners();
+      return true;
+    }
+
     addActivityEvent(
       ActivityItem(
         id: DateTime.now().millisecondsSinceEpoch,
         level: ActivityLevel.info,
-        message:
-            'Updated show #$malId: ${[if (rating != null) "Rating: ★${rating.toStringAsFixed(1)}", if (status != null) "Status: $status", if (watchedEpisodes != null) "Watched: $watchedEpisodes eps"].join(", ")}',
+        message: 'Updated show #$malId',
         timestamp: DateTime.now(),
         malId: malId,
       ),
     );
     notifyListeners();
+    return true;
   }
 
   Future<bool> grabNextAvailable() async {

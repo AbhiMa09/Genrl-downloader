@@ -100,6 +100,33 @@ class CoreBridge with CoreBridgeJobControls, CoreBridgeDownloads {
     return res.exitCode == 0;
   }
 
+  /// Update show status, watched episodes, and/or rating in core & MAL.
+  Future<Map<String, dynamic>?> updateMalEntry(
+    int malId, {
+    String? status,
+    int? watchedEpisodes,
+    int? score,
+  }) async {
+    final args = ['mal', 'update', malId.toString(), '--json'];
+    if (status != null) {
+      args.addAll(['--status', status.toLowerCase().replaceAll(' ', '_')]);
+    }
+    if (watchedEpisodes != null) {
+      args.addAll(['--watched', watchedEpisodes.toString()]);
+    }
+    if (score != null) {
+      args.addAll(['--score', score.toString()]);
+    }
+    final res = await execute(args);
+    if (res.exitCode == 0) {
+      try {
+        final decoded = jsonDecode(res.stdout as String);
+        if (decoded is Map<String, dynamic>) return decoded;
+      } catch (_) {}
+    }
+    return null;
+  }
+
   /// Trigger Library rescan
   Future<bool> rescanLibrary() async {
     final res = await execute(['library', 'rescan']);

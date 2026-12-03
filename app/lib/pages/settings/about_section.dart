@@ -80,7 +80,9 @@ class SettingsAboutSection extends StatelessWidget {
           Row(
             children: [
               OutlinedButton.icon(
-                onPressed: state.isCheckingUpdate ? null : state.checkForUpdates,
+                onPressed: state.isCheckingUpdate
+                    ? null
+                    : state.checkForUpdates,
                 icon: state.isCheckingUpdate
                     ? const SizedBox(
                         width: 14,
@@ -89,9 +91,7 @@ class SettingsAboutSection extends StatelessWidget {
                       )
                     : const Icon(Icons.refresh_rounded, size: 16),
                 label: Text(
-                  state.isCheckingUpdate
-                      ? 'Checking...'
-                      : 'Check for Updates',
+                  state.isCheckingUpdate ? 'Checking...' : 'Check for Updates',
                 ),
               ),
               const SizedBox(width: 12),

@@ -50,7 +50,7 @@ pub(crate) struct Paging {
 
 /// One MAL session: a gate, the settings and a per-process token cache.
 pub struct MalClient<'a> {
-    gate: &'a Gate,
+    pub(crate) gate: &'a Gate,
     settings: Settings,
     store: &'a dyn TokenStore,
     clock: &'a dyn Clock,
@@ -88,7 +88,7 @@ impl<'a> MalClient<'a> {
         self.store.refresh_token().ok().flatten().is_some()
     }
 
-    fn base(&self) -> &str {
+    pub(crate) fn base(&self) -> &str {
         self.settings.mal_base_url.trim_end_matches('/')
     }
 

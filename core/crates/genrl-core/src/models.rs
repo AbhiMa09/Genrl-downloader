@@ -129,8 +129,11 @@ impl ListStatus {
         match s.trim().to_ascii_lowercase().as_str() {
             "watching" => ListStatus::Watching,
             "completed" => ListStatus::Completed,
-            "on_hold" | "on-hold" | "onhold" => ListStatus::OnHold,
+            "on_hold" | "on-hold" | "onhold" | "on hold" => ListStatus::OnHold,
             "dropped" => ListStatus::Dropped,
+            "plan_to_watch" | "plan-to-watch" | "plantowatch" | "plan to watch" => {
+                ListStatus::PlanToWatch
+            }
             _ => ListStatus::PlanToWatch,
         }
     }

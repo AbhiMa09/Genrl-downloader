@@ -18,10 +18,12 @@
 //!   guards the no-op used here).
 
 mod acquire_helpers;
+mod acquire_io;
 mod engine;
 mod helpers;
 mod inbox;
 mod steps_acquire;
+mod steps_add;
 mod steps_finish;
 mod types;
 

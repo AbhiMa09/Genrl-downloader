@@ -184,12 +184,7 @@ impl Gate {
         form: &[(String, String)],
         opts: &GetOptions,
     ) -> Result<Fetched> {
-        let parsed = reqwest::Url::parse(url).map_err(|_| Error::InvalidUrl(url.to_string()))?;
-        let key = parsed.to_string();
-        let state = self.state(service);
-        self.allow(service, &state)?;
-        let wire = Wire::Form { fields: form };
-        self.dispatch(service.as_str(), parsed, key, state, opts, wire, None)
+        self.send_form(service, url, Wire::Form { fields: form }, opts)
             .await
     }
 
@@ -375,7 +370,7 @@ impl Gate {
         }
     }
 
-    fn allow(&self, service: Service, state: &Arc<ServiceState>) -> Result<()> {
+    pub(crate) fn allow(&self, service: Service, state: &Arc<ServiceState>) -> Result<()> {
         self.allow_str(service.as_str(), state)
     }
 
@@ -413,6 +408,7 @@ impl Gate {
                 req
             }
             Wire::Form { fields } => self.client.post(url.clone()).form(*fields),
+            Wire::PatchForm { fields } => self.client.patch(url.clone()).form(*fields),
         };
         req = req.timeout(timeout);
         for (name, value) in &opts.headers {

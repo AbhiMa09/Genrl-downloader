@@ -74,7 +74,9 @@ class NavRail extends StatelessWidget {
                                   vertical: 1,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: ObsidianColors.primary.withOpacity(0.2),
+                                  color: ObsidianColors.primary.withOpacity(
+                                    0.2,
+                                  ),
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
                                     color: ObsidianColors.primary.withOpacity(

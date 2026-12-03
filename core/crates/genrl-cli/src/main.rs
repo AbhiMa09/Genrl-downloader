@@ -431,6 +431,13 @@ async fn main() -> Result<()> {
             MalCommand::PublicProfile { username } => mal_public_profile_cmd(&data_dir, &username),
             MalCommand::Status { json } => mal_status_cmd(&data_dir, json).await,
             MalCommand::Sync => mal_sync_cmd(&data_dir).await,
+            MalCommand::Update {
+                mal_id,
+                status,
+                watched,
+                score,
+                json,
+            } => mal_update_cmd(&data_dir, mal_id, status, watched, score, json).await,
             MalCommand::Progress => mal_progress_cmd(&data_dir),
         },
         Command::Rules { command } => match command {

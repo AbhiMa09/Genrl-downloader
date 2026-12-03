@@ -350,7 +350,9 @@ impl Engine {
         if settings.remove_when_finished {
             let _ = client.remove(&self.gate, &torrent.info_hash, false).await;
         } else {
-            let _ = client.set_active(&self.gate, &torrent.info_hash, false).await;
+            let _ = client
+                .set_active(&self.gate, &torrent.info_hash, false)
+                .await;
         }
 
         crate::events::EventLog::new(self.db.clone()).info(

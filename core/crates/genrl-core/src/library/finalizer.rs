@@ -430,7 +430,10 @@ impl Finalizer for LibraryFinalizer {
                 }
 
                 // File already exists on disk: keep it and mark done without asking in Inbox.
-                if fs::metadata(&target_path).map(|m| m.len() > 0).unwrap_or(false) {
+                if fs::metadata(&target_path)
+                    .map(|m| m.len() > 0)
+                    .unwrap_or(false)
+                {
                     return Ok(FinalizeOutcome::Done(FinalizeSuccess {
                         destination_path: target_path.display().to_string(),
                         target_episode_covered: true,

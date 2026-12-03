@@ -127,7 +127,7 @@ void showRatingDialog(
           ),
           FilledButton(
             onPressed: () async {
-              await state.updateShowDetails(
+              final ok = await state.updateShowDetails(
                 malId: show.malId,
                 rating: selectedRating,
               );
@@ -136,9 +136,13 @@ void showRatingDialog(
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      'Updated rating to ★${selectedRating.toStringAsFixed(1)}',
+                      ok
+                          ? 'Updated rating to ★${selectedRating.round()}'
+                          : 'Failed to update rating',
                     ),
-                    backgroundColor: ObsidianColors.success,
+                    backgroundColor: ok
+                        ? ObsidianColors.success
+                        : ObsidianColors.error,
                   ),
                 );
               }

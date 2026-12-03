@@ -21,7 +21,11 @@ class AppUpdateInfo {
 }
 
 List<int> _parseSemver(String raw) {
-  final cleaned = raw.trim().replaceFirst(RegExp(r'^[vV]'), '').split(RegExp(r'[+-]')).first;
+  final cleaned = raw
+      .trim()
+      .replaceFirst(RegExp(r'^[vV]'), '')
+      .split(RegExp(r'[+-]'))
+      .first;
   final parts = cleaned.split('.');
   return List<int>.generate(
     3,
@@ -50,7 +54,10 @@ Future<AppUpdateInfo?> checkForAppUpdate({
   try {
     final request = await client.getUrl(Uri.parse(kLatestReleaseApiUrl));
     request.headers.set(HttpHeaders.userAgentHeader, 'genrl-downloader');
-    request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
+    request.headers.set(
+      HttpHeaders.acceptHeader,
+      'application/vnd.github+json',
+    );
     final response = await request.close().timeout(const Duration(seconds: 6));
     if (response.statusCode != 200) return null;
 

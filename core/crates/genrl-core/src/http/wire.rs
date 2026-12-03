@@ -6,6 +6,36 @@ use crate::error::{Error, Result};
 pub(crate) enum Wire<'a> {
     Get { if_none_match: Option<&'a str> },
     Form { fields: &'a [(String, String)] },
+    PatchForm { fields: &'a [(String, String)] },
+}
+
+impl super::Gate {
+    /// PATCH an `application/x-www-form-urlencoded` body through the gate.
+    pub async fn patch_form(
+        &self,
+        service: super::Service,
+        url: &str,
+        form: &[(String, String)],
+        opts: &super::GetOptions,
+    ) -> Result<super::Fetched> {
+        self.send_form(service, url, Wire::PatchForm { fields: form }, opts)
+            .await
+    }
+
+    pub(crate) async fn send_form(
+        &self,
+        service: super::Service,
+        url: &str,
+        wire: Wire<'_>,
+        opts: &super::GetOptions,
+    ) -> Result<super::Fetched> {
+        let parsed = reqwest::Url::parse(url).map_err(|_| Error::InvalidUrl(url.to_string()))?;
+        let key = parsed.to_string();
+        let state = self.state(service);
+        self.allow(service, &state)?;
+        self.dispatch(service.as_str(), parsed, key, state, opts, wire, None)
+            .await
+    }
 }
 
 pub(crate) enum Outcome {

@@ -227,14 +227,34 @@ pub(crate) fn build_preview(
                             continue;
                         }
 
-                        // If already decided and there is still an open (unanswered) question, skip until answered.
-                        let now = crate::clock::SystemClock.now();
-                        let existing =
-                            crate::questions::QuestionStore::for_show(db, wanted.mal_id, now)?;
-                        if existing
-                            .iter()
-                            .any(|q| q.kind() == crate::models::QuestionKind::RatedShow)
-                        {
+                        // Only proceed if the latest rated_show question was explicitly
+                        // answered with Resume or DownloadAgain; otherwise skip (pending,
+                        // expired, or SkipShow).
+                        let allow_download: bool = db.with(|c| {
+                            let ans_json: Option<Option<String>> = c
+                                .query_row(
+                                    "SELECT answer FROM questions
+                                     WHERE mal_id = ?1 AND kind = 'rated_show'
+                                     ORDER BY id DESC LIMIT 1",
+                                    [wanted.mal_id],
+                                    |r| r.get(0),
+                                )
+                                .ok();
+                            let allowed = ans_json
+                                .flatten()
+                                .and_then(|s| {
+                                    serde_json::from_str::<crate::questions::Answer>(&s).ok()
+                                })
+                                .is_some_and(|a| {
+                                    matches!(
+                                        a.choice,
+                                        crate::questions::Choice::Resume
+                                            | crate::questions::Choice::DownloadAgain
+                                    )
+                                });
+                            Ok(allowed)
+                        })?;
+                        if !allow_download {
                             skipped.push(SkipNote {
                                 mal_id: wanted.mal_id,
                                 title: wanted.title.clone(),
@@ -243,8 +263,6 @@ pub(crate) fn build_preview(
                             });
                             continue;
                         }
-                        // Otherwise, the user has already answered (e.g. Resume or Download Again).
-                        // Fall through to plan un-downloaded episodes!
                     }
                 }
 

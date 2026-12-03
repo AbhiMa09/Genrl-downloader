@@ -35,6 +35,7 @@ mod models;
 mod pkce;
 mod sync;
 mod token;
+mod update;
 
 pub use client::*;
 pub use connect::*;
@@ -45,3 +46,4 @@ pub use models::*;
 pub use pkce::*;
 pub use sync::*;
 pub use token::*;
+pub use update::*;
